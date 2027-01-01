@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AquaSense | RO, UV and TDS monitoring</title>
+    <meta name="description" content="Monitor simulated RO and UV water purifiers, follow TDS readings and estimate when filters need replacing.">
+    <link rel="stylesheet" href="assets/vendor/bootstrap.min.css">
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<div class="site">
+    <header class="site-head">
+        <a class="brand" href="index.html">AquaSense</a>
+        <nav aria-label="Account">
+            <a class="btn btn-outline-primary" href="index.php?page=login">Sign in</a>
+            <a class="btn btn-primary" href="index.php?page=register">Create an account</a>
+        </nav>
+    </header>
+
+    <main>
+        <div class="hero">
+            <h1>Know how your RO purifier is doing before its filters give out</h1>
+            <p>AquaSense follows the TDS going in and coming out, watches the UV lamp, and estimates how long each filter will last. It runs on simulated readings, so no sensors are needed.</p>
+        </div>
+
+        <div class="bench" id="bench">
+            <div class="flow">
+                <div class="flow-end flow-in"><span class="flow-label">Input TDS</span><span class="flow-value"><b id="b-in">480</b> ppm</span></div>
+                <ol class="flow-stages">
+                    <li class="stage stage-sediment" data-type="sediment"><span class="canister" aria-hidden="true"><span class="canister-fill"></span></span><span class="stage-name">Sediment filter</span><span class="stage-life"></span></li>
+                    <li class="stage stage-carbon" data-type="carbon"><span class="canister" aria-hidden="true"><span class="canister-fill"></span></span><span class="stage-name">Carbon filter</span><span class="stage-life"></span></li>
+                    <li class="stage stage-membrane" data-type="membrane"><span class="canister" aria-hidden="true"><span class="canister-fill"></span></span><span class="stage-name">RO membrane</span><span class="stage-life"></span></li>
+                    <li class="stage stage-uv_lamp" data-type="uv_lamp"><span class="canister" aria-hidden="true"><span class="canister-fill"></span></span><span class="stage-name">UV lamp</span><span class="stage-life"></span></li>
+                </ol>
+                <div class="flow-end flow-out"><span class="flow-label">Output TDS</span><span class="flow-value"><b id="b-out">34</b> ppm</span></div>
+            </div>
+            <div class="bench-controls">
+                <div><label for="s-tds">Input TDS <output id="o-tds" for="s-tds"></output></label><input class="form-range" type="range" id="s-tds" min="100" max="1200" step="10" value="480"></div>
+                <div><label for="s-age">Time since new filters <output id="o-age" for="s-age"></output></label><input class="form-range" type="range" id="s-age" min="0" max="24" step="1" value="3"></div>
+                <div><label for="s-use">Water used per day <output id="o-use" for="s-use"></output></label><input class="form-range" type="range" id="s-use" min="5" max="60" step="1" value="20"></div>
+            </div>
+            <p class="bench-note">Move the sliders to see how harder water and heavier use wear the filters. This is a simulated example, and the fill level shows the life left.</p>
+        </div>
+
+        <section aria-labelledby="does">
+            <h2 id="does">What you can do with it</h2>
+            <dl class="does">
+                <div><dt>Follow water quality</dt><dd>Input TDS, output TDS, TDS reduction and water use, live and over time.</dd></div>
+                <div><dt>Plan filter changes</dt><dd>A machine learning model estimates the days left for each filter and a likely replacement date.</dd></div>
+                <div><dt>Catch unusual readings</dt><dd>A second model flags readings that do not fit the purifier's recent pattern.</dd></div>
+                <div><dt>Look after the UV lamp</dt><dd>See whether the lamp is on, how many hours it has run and when to clean or replace it.</dd></div>
+                <div><dt>Get alerts</dt><dd>High TDS, a lamp that is off and filters near the end of their life all show up in one list.</dd></div>
+                <div><dt>Keep reports</dt><dd>Daily, weekly and monthly reports to download as CSV or save as PDF.</dd></div>
+            </dl>
+        </section>
+
+        <section aria-labelledby="how">
+            <h2 id="how">How a reading becomes a prediction</h2>
+            <ol class="steps">
+                <li><strong>Simulate</strong><span>The software produces an hourly reading, or you type one in.</span></li>
+                <li><strong>Check</strong><span>PHP compares it with the limits set for your purifier.</span></li>
+                <li><strong>Store</strong><span>It is saved in a MySQL database, on this computer or in the cloud.</span></li>
+                <li><strong>Predict</strong><span>Python models estimate filter life and look for unusual readings.</span></li>
+                <li><strong>Show</strong><span>The dashboard updates its charts, estimates and alerts.</span></li>
+            </ol>
+        </section>
+
+        <section class="limits" aria-labelledby="limits">
+            <h2 id="limits">What it cannot do</h2>
+            <p>AquaSense does not purify water or measure real water. The readings are simulated or typed in by users, and the predictions are estimates. It cannot tell you that water is safe to drink; only a laboratory test can.</p>
+        </section>
+    </main>
+
+    <footer class="site-foot">Cloud-Based Smart RO, UV and TDS Monitoring &amp; Prediction Software. BCA final-year major project.</footer>
+</div>
+<script>
+(function () {
+    'use strict';
+    // The same wear rules as ml/simulation_params.json, for filters of average quality.
+    const PARTS = {
+        sediment: { days: 180, litres: 3600, sens: 0.10, loss: 2 },
+        carbon: { days: 270, litres: 5400, sens: 0.15, loss: 2 },
+        membrane: { days: 730, litres: 14600, sens: 0.60, loss: 24 },
+    };
+    const UV_HOURS = 9000;
+    const $ = (id) => document.getElementById(id);
+
+    function show(type, daysLeft, share) {
+        const stage = document.querySelector(`[data-type="${type}"]`);
+        const gone = daysLeft < 1;
+        stage.dataset.state = gone ? 'critical' : daysLeft <= 15 ? 'warning' : 'good';
+        stage.querySelector('.canister-fill').style.height = Math.max(0, share * 100) + '%';
+        stage.querySelector('.stage-life').textContent = gone ? 'Replacement due'
+            : daysLeft < 60 ? Math.round(daysLeft) + ' days left' : 'About ' + Math.round(daysLeft / 30.4) + ' months left';
+    }
+
+    function update() {
+        const tds = +$('s-tds').value, months = +$('s-age').value, use = +$('s-use').value;
+        const days = months * 30.4;
+        let reduction = 93;
+        for (const [type, p] of Object.entries(PARTS)) {
+            const factor = Math.max(0.6, Math.min(2, 1 + p.sens * (tds - 400) / 400));
+            const perDay = (0.6 * use / p.litres + 0.4 / p.days) * factor;
+            const wear = perDay * days;
+            reduction -= p.loss * Math.min(1.3, wear) ** 2;
+            show(type, (1 - wear) / perDay, 1 - wear);
+        }
+        show('uv_lamp', UV_HOURS / 24 - days, 1 - days * 24 / UV_HOURS);
+        $('b-in').textContent = tds.toLocaleString('en-IN');
+        $('b-out').textContent = Math.round(tds * (1 - reduction / 100)).toLocaleString('en-IN');
+        $('o-tds').textContent = tds.toLocaleString('en-IN') + ' ppm';
+        $('o-age').textContent = months === 0 ? 'New' : months + (months === 1 ? ' month' : ' months');
+        $('o-use').textContent = use + ' litres';
+    }
+    ['s-tds', 's-age', 's-use'].forEach((id) => $(id).addEventListener('input', update));
+    update();
+})();
+</script>
+</body>
+</html>
