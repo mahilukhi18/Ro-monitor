@@ -1,0 +1,10 @@
+# Show the public page first; the application itself is index.php
+DirectoryIndex index.html index.php
+Options -Indexes
+
+# Source folders are for the server only
+RedirectMatch 404 (?i)/(app|pages|database|ml)(/|$)
+
+<FilesMatch "(?i)(\.(md|sql|bat|json|py)|^Dockerfile|^\..*)$">
+    Require all denied
+</FilesMatch>
